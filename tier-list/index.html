@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pay-for-Performance Tier List</title>
+<style>
+  :root {
+    --bg: #16171b;
+    --panel: #22242a;
+    --line: #0f1013;
+    --text: #f1f1f3;
+    --muted: #a3a6ae;
+    --card: #fbfbfa;
+    --card-text: #1c1d21;
+    --card-muted: #55585f;
+    --accent: #6aa8ff;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 48px; }
+
+  header h1 { font-size: clamp(1.5rem, 3vw, 2.1rem); margin: 0 0 6px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); line-height: 1.5; max-width: 62ch; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 18px 0 10px; }
+  .btn {
+    font: inherit; font-size: 0.9rem; padding: 8px 14px; border-radius: 8px;
+    border: 1px solid #3a3d45; background: #2b2e35; color: var(--text); cursor: pointer;
+  }
+  .btn:hover { background: #343841; }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.9rem; margin-left: auto; cursor: pointer; }
+  .btn:focus-visible, .card:focus-visible, .tier-label:focus-visible, .toggle input:focus-visible {
+    outline: 3px solid var(--accent); outline-offset: 2px;
+  }
+
+  .status { color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; min-height: 1.3em; line-height: 1.4; }
+  .status.active { color: var(--accent); font-weight: 600; }
+
+  .board { border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); display: grid; gap: 2px; }
+  .row { display: grid; grid-template-columns: 96px 1fr; background: var(--panel); }
+  .tier-label {
+    all: unset; display: flex; align-items: center; justify-content: center;
+    font-size: 2.2rem; font-weight: 800; color: #1b1b1b; cursor: pointer; min-height: 104px;
+  }
+  .zone {
+    display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px;
+    padding: 8px; min-height: 104px; transition: background .12s;
+  }
+  .zone.over { background: #2c3340; }
+  body.has-selection .zone { cursor: pointer; }
+  body.has-selection .zone:hover { background: #2a303b; }
+
+  .pool-wrap { margin-top: 18px; }
+  .pool-wrap h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .pool { background: var(--panel); border: 2px dashed #3a3d45; border-radius: 10px; min-height: 120px; }
+
+  .card {
+    width: 250px; background: var(--card); color: var(--card-text);
+    border-radius: 8px; padding: 10px 12px; border: 2px solid transparent;
+    box-shadow: 0 1px 2px rgba(0,0,0,.35);
+    cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  .card strong { display: block; font-size: 0.95rem; line-height: 1.25; }
+  .card .desc { display: block; margin-top: 4px; font-size: 0.8rem; line-height: 1.4; color: var(--card-muted); }
+  body.compact .card { width: auto; }
+  body.compact .card .desc { display: none; }
+  .card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(106,168,255,.35); }
+  .card.placeholder { opacity: .35; }
+  body.dragging, body.dragging * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+  .ghost { position: fixed; z-index: 1000; pointer-events: none; margin: 0; cursor: grabbing; transform: rotate(2deg); box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+
+  .hint { color: var(--muted); font-size: 0.8rem; margin: 14px 0 0; line-height: 1.5; }
+
+  /* Wide screens: Unranked pile sits beside the board so cards never start below the fold */
+  @media (min-width: 980px) {
+    main { max-width: 1240px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
+    .pool-wrap { margin-top: 0; position: sticky; top: 16px; }
+    .pool { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+    .pool .card { width: auto; }
+    .pool-wrap h2 { margin-top: -2px; }
+  }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 600px) {
+    main { padding: 18px 12px 36px; }
+    .row { grid-template-columns: 56px 1fr; }
+    .tier-label { font-size: 1.6rem; min-height: 84px; }
+    .zone { min-height: 84px; padding: 6px; gap: 6px; }
+    .card { width: 100%; }
+    body.compact .card { width: auto; }
+    .toggle { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Pay-for-Performance Tier List</h1>
+    <p>Rank each way of tying pay to performance, from S (best) to F (worst).</p>
+  </header>
+
+  <div class="toolbar">
+    <button class="btn" id="reset" type="button">Reset</button>
+    <button class="btn" id="download" type="button">Download image</button>
+    <label class="toggle"><input type="checkbox" id="showDesc" checked> Show definitions</label>
+  </div>
+  <p class="status" id="status">Drag a card into a tier, or tap a card and then tap a tier.</p>
+
+  <div class="layout">
+    <div class="board" id="board"></div>
+
+    <section class="pool-wrap">
+      <h2 id="pool-label">Unranked</h2>
+      <div class="zone pool" id="pool" data-zone="pool" aria-labelledby="pool-label"></div>
+    </section>
+  </div>
+
+  <p class="hint">Keyboard: Tab to a card, press Enter to pick it up, use the arrow keys to move it (up/down between tiers, left/right within a tier), then press Enter to drop it. Your ranking is saved in this browser until you press Reset.</p>
+  <div class="sr-only" aria-live="polite" id="live"></div>
+</main>
+
+<script>
+(() => {
+  // ---- Edit tiers and items here ----
+  const TIERS = [
+    { id: 'S', color: '#ff7f7f' },
+    { id: 'A', color: '#ffbf7f' },
+    { id: 'B', color: '#ffdf7f' },
+    { id: 'C', color: '#ffff7f' },
+    { id: 'D', color: '#bfff7f' },
+    { id: 'F', color: '#7fbfff' },
+  ];
+  const ITEMS = [
+    { id: 'piece-rate',    title: 'Piece-Rate Performance', desc: 'You are paid based on each individual unit of a good or service you produce' },
+    { id: 'commissions',   title: 'Commissions',            desc: 'You have a base pay, but are paid extra per unit of a good or service you produce' },
+    { id: 'bonuses',       title: 'Bonuses',                desc: 'You are paid extra at specific intervals' },
+    { id: 'prizes-perks',  title: 'Prizes and Perks',       desc: 'You are rewarded with goods, services, or experiences in addition to cash' },
+    { id: 'tournaments',   title: 'Tournaments and Awards', desc: 'You are paid or recognized based on rank compared with others' },
+    { id: 'stack-ranking', title: 'Stack Ranking',          desc: 'Managers must rank employees against each other on a fixed curve, and the bottom group loses its bonus or its job' },
+  ];
+  const TITLE = 'Pay-for-Performance Tier List';
+  const STORE_KEY = 'pfp-tier-list-v1';
+  const DESC_KEY = 'pfp-tier-list-show-desc';
+  // -----------------------------------
+
+  const ZONE_IDS = [...TIERS.map(t => t.id), 'pool'];
+  const board = document.getElementById('board');
+  const pool = document.getElementById('pool');
+  const live = document.getElementById('live');
+  const statusEl = document.getElementById('status');
+  const defaultStatus = statusEl.textContent;
+  const zones = { pool };
+  const cards = {};
+  const titleOf = id => ITEMS.find(i => i.id === id).title;
+  const zoneName = z => (z === 'pool' ? 'Unranked' : `${z} tier`);
+  const announce = msg => { live.textContent = ''; requestAnimationFrame(() => { live.textContent = msg; }); };
+
+  // Build tier rows
+  TIERS.forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const label = document.createElement('button');
+    label.type = 'button';
+    label.className = 'tier-label';
+    label.style.background = t.color;
+    label.textContent = t.id;
+    label.dataset.target = t.id;
+    label.setAttribute('aria-label', `${t.id} tier`);
+    const zone = document.createElement('div');
+    zone.className = 'zone';
+    zone.dataset.zone = t.id;
+    zone.setAttribute('role', 'group');
+    zone.setAttribute('aria-label', `${t.id} tier`);
+    row.append(label, zone);
+    board.append(row);
+    zones[t.id] = zone;
+  });
+
+  // Build cards
+  ITEMS.forEach(item => {
+    const c = document.createElement('div');
+    c.className = 'card';
+    c.tabIndex = 0;
+    c.dataset.id = item.id;
+    c.setAttribute('role', 'button');
+    c.setAttribute('aria-pressed', 'false');
+    const s = document.createElement('strong');
+    s.textContent = item.title;
+    const d = document.createElement('span');
+    d.className = 'desc';
+    d.textContent = item.desc;
+    c.append(s, d);
+    cards[item.id] = c;
+  });
+
+  // ---- Persistence (best effort; storage can be unavailable) ----
+  function readState() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { return null; }
+  }
+  function save() {
+    const s = {};
+    ZONE_IDS.forEach(z => { s[z] = [...zones[z].children].map(c => c.dataset.id); });
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  function layout(state) {
+    const placed = new Set();
+    if (state && typeof state === 'object') {
+      ZONE_IDS.forEach(z => (Array.isArray(state[z]) ? state[z] : []).forEach(id => {
+        if (cards[id] && !placed.has(id)) { zones[z].append(cards[id]); placed.add(id); }
+      }));
+    }
+    ITEMS.forEach(i => { if (!placed.has(i.id)) pool.append(cards[i.id]); });
+  }
+  layout(readState());
+
+  // ---- Definitions toggle ----
+  const showDesc = document.getElementById('showDesc');
+  try { if (localStorage.getItem(DESC_KEY) === '0') showDesc.checked = false; } catch (e) {}
+  const applyDesc = () => document.body.classList.toggle('compact', !showDesc.checked);
+  applyDesc();
+  showDesc.addEventListener('change', () => {
+    applyDesc();
+    try { localStorage.setItem(DESC_KEY, showDesc.checked ? '1' : '0'); } catch (e) {}
+  });
+
+  // ---- Selection (tap-to-move and keyboard) ----
+  let selected = null;
+  function select(card) {
+    if (selected) { selected.classList.remove('selected'); selected.setAttribute('aria-pressed', 'false'); }
+    selected = card;
+    if (card) { card.classList.add('selected'); card.setAttribute('aria-pressed', 'true'); }
+    document.body.classList.toggle('has-selection', !!card);
+    statusEl.classList.toggle('active', !!card);
+    statusEl.textContent = card
+      ? `“${titleOf(card.dataset.id)}” selected. Tap a tier to place it (Esc to cancel).`
+      : defaultStatus;
+  }
+  function placeSelected(zoneId) {
+    if (!selected) return;
+    const card = selected;
+    zones[zoneId].append(card);
+    save();
+    announce(`${titleOf(card.dataset.id)} moved to ${zoneName(zoneId)}.`);
+    select(null);
+  }
+
+  ZONE_IDS.forEach(z => {
+    zones[z].addEventListener('click', e => {
+      if (e.target.closest('.card')) return;
+      placeSelected(z);
+    });
+  });
+  board.querySelectorAll('.tier-label').forEach(label => {
+    label.addEventListener('click', () => placeSelected(label.dataset.target));
+  });
+  document.addEventListener('click', e => {
+    if (selected && !e.target.closest('.card, .zone, .tier-label')) select(null);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && selected) select(null); });
+
+  // ---- Keyboard on cards ----
+  Object.values(cards).forEach(card => {
+    card.addEventListener('keydown', e => {
+      const title = titleOf(card.dataset.id);
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (selected === card) {
+          select(null);
+          announce(`${title} dropped in ${zoneName(card.parentElement.dataset.zone)}.`);
+        } else {
+          select(card);
+          announce(`${title} picked up. Arrow keys move it; Enter drops it.`);
+        }
+        return;
+      }
+      if (selected !== card) return;
+      const zi = ZONE_IDS.indexOf(card.parentElement.dataset.zone);
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const ni = zi + (e.key === 'ArrowUp' ? -1 : 1);
+        if (ni < 0 || ni >= ZONE_IDS.length) return;
+        zones[ZONE_IDS[ni]].append(card);
+        card.focus();
+        save();
+        announce(zoneName(ZONE_IDS[ni]));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const prev = card.previousElementSibling;
+        if (prev) { card.parentElement.insertBefore(card, prev); card.focus(); save(); }
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const next = card.nextElementSibling;
+        if (next) { card.parentElement.insertBefore(next, card); save(); }
+      }
+    });
+  });
+
+  // ---- Pointer drag (mouse, pen and touch) ----
+  let drag = null;
+
+  function targetAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    const zone = el.closest('.zone');
+    if (zone) return { zone, viaLabel: false };
+    const label = el.closest('.tier-label');
+    if (label) return { zone: zones[label.dataset.target], viaLabel: true };
+    return null;
+  }
+
+  function updateTarget() {
+    const { card, lastX: x, lastY: y } = drag;
+    const t = targetAt(x, y);
+    document.querySelectorAll('.zone.over').forEach(z => { if (!t || z !== t.zone) z.classList.remove('over'); });
+    if (!t) return;
+    t.zone.classList.add('over');
+    let ref = null;
+    if (!t.viaLabel) {
+      for (const c of t.zone.children) {
+        if (c === card) continue;
+        const r = c.getBoundingClientRect();
+        if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) { ref = c; break; }
+      }
+    }
+    if (card.parentElement !== t.zone || card.nextElementSibling !== ref) {
+      t.zone.insertBefore(card, ref);
+      try { card.setPointerCapture(drag.pointerId); } catch (err) {}
+    }
+  }
+
+  function moveGhost() {
+    drag.ghost.style.left = `${drag.lastX - drag.dx}px`;
+    drag.ghost.style.top = `${drag.lastY - drag.dy}px`;
+  }
+
+  function startDrag() {
+    const { card } = drag;
+    const r = card.getBoundingClientRect();
+    drag.dx = drag.x0 - r.left;
+    drag.dy = drag.y0 - r.top;
+    const ghost = card.cloneNode(true);
+    ghost.classList.remove('selected');
+    ghost.classList.add('ghost');
+    ghost.removeAttribute('tabindex');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.width = `${r.width}px`;
+    document.body.append(ghost);
+    drag.ghost = ghost;
+    drag.active = true;
+    drag.fromZone = card.parentElement.dataset.zone;
+    drag.fromIndex = [...card.parentElement.children].indexOf(card);
+    select(null);
+    card.classList.add('placeholder');
+    document.body.classList.add('dragging');
+    try { window.getSelection().removeAllRanges(); } catch (err) {}
+    // Hold the page height while dragging so the layout doesn't jump when a card leaves the bottom pile
+    const main = document.querySelector('main');
+    main.style.minHeight = `${main.offsetHeight}px`;
+    drag.timer = setInterval(() => {
+      if (!drag) return;
+      const m = 70;
+      let dy = 0;
+      if (drag.lastY < m) dy = -Math.ceil((m - drag.lastY) / 4);
+      else if (drag.lastY > innerHeight - m) dy = Math.ceil((drag.lastY - (innerHeight - m)) / 4);
+      if (dy) { window.scrollBy(0, dy); updateTarget(); }
+    }, 16);
+  }
+
+  function endDrag() {
+    const { card } = drag;
+    clearInterval(drag.timer);
+    drag.ghost.remove();
+    card.classList.remove('placeholder');
+    document.body.classList.remove('dragging');
+    document.querySelector('main').style.minHeight = '';
+    document.querySelectorAll('.zone.over').forEach(z => z.classList.remove('over'));
+    const toZone = card.parentElement.dataset.zone;
+    const toIndex = [...card.parentElement.children].indexOf(card);
+    if (toZone !== drag.fromZone || toIndex !== drag.fromIndex) {
+      save();
+      announce(`${titleOf(card.dataset.id)} moved to ${zoneName(toZone)}.`);
+    }
+  }
+
+  // pointerdown is on the card; move/up/cancel are on the document, because the card
+  // is moved between tiers mid-drag and that drops the browser's pointer capture.
+  Object.values(cards).forEach(card => {
+    card.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (drag) return;
+      drag = { card, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, lastX: e.clientX, lastY: e.clientY, active: false };
+      try { card.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+      startDrag();
+    }
+    e.preventDefault();
+    moveGhost();
+    updateTarget();
+  }, { passive: false });
+  document.addEventListener('pointerup', e => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const { card, active } = drag;
+    if (active) endDrag();
+    else if (card.contains(e.target)) select(selected === card ? null : card);
+    drag = null;
+  });
+  document.addEventListener('pointercancel', e => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (drag.active) endDrag();
+    drag = null;
+  });
+
+  // ---- Reset ----
+  document.getElementById('reset').addEventListener('click', () => {
+    select(null);
+    ITEMS.forEach(i => pool.append(cards[i.id]));
+    save();
+    announce('All cards moved back to Unranked.');
+  });
+
+  // ---- Download as PNG (drawn directly on a canvas, no libraries) ----
+  document.getElementById('download').addEventListener('click', () => {
+    const font = getComputedStyle(document.body).fontFamily;
+    const W = 1200, pad = 28, labelW = 110, chipH = 42, gap = 10, rowPadY = 14, titleH = 64, minRowH = 90;
+    const areaW = W - pad * 2 - labelW - gap * 2;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const chipFont = `600 18px ${font}`;
+    ctx.font = chipFont;
+
+    const rows = TIERS.map(t => ({ label: t.id, color: t.color, ids: [...zones[t.id].children].map(c => c.dataset.id) }));
+    const unranked = [...pool.children].map(c => c.dataset.id);
+    if (unranked.length) rows.push({ label: 'Unranked', color: '#3a3d45', ids: unranked });
+
+    rows.forEach(r => {
+      let x = 0, line = 0;
+      r.chips = r.ids.map(id => {
+        const text = titleOf(id);
+        const w = ctx.measureText(text).width + 30;
+        if (x > 0 && x + w > areaW) { line++; x = 0; }
+        const chip = { text, w, x, line };
+        x += w + gap;
+        return chip;
+      });
+      r.lines = r.chips.length ? line + 1 : 0;
+      const contentH = r.lines * chipH + Math.max(0, r.lines - 1) * gap;
+      r.h = Math.max(minRowH, contentH + rowPadY * 2);
+      r.offY = (r.h - contentH) / 2;
+    });
+
+    const boardH = rows.reduce((s, r) => s + r.h, 0) + (rows.length + 1) * 2;
+    const H = pad + titleH + boardH + pad;
+    const scale = 2;
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#16171b';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#f1f1f3';
+    ctx.font = `700 30px ${font}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText(TITLE, pad, pad + titleH / 2 - 6);
+
+    let y = pad + titleH;
+    ctx.fillStyle = '#0f1013';
+    ctx.fillRect(pad, y, W - pad * 2, boardH);
+    y += 2;
+    rows.forEach(r => {
+      ctx.fillStyle = '#22242a';
+      ctx.fillRect(pad + 2, y, W - pad * 2 - 4, r.h);
+      ctx.fillStyle = r.color;
+      ctx.fillRect(pad + 2, y, labelW - 2, r.h);
+      const isTier = r.label.length === 1;
+      ctx.fillStyle = isTier ? '#1b1b1b' : '#f1f1f3';
+      ctx.font = isTier ? `800 42px ${font}` : `700 17px ${font}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(r.label, pad + 1 + labelW / 2, y + r.h / 2);
+      ctx.font = chipFont;
+      ctx.textAlign = 'left';
+      r.chips.forEach(ch => {
+        const cx = pad + labelW + gap + ch.x;
+        const cy = y + r.offY + ch.line * (chipH + gap);
+        ctx.fillStyle = '#fbfbfa';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(cx, cy, ch.w, chipH, 8); else ctx.rect(cx, cy, ch.w, chipH);
+        ctx.fill();
+        ctx.fillStyle = '#1c1d21';
+        ctx.fillText(ch.text, cx + 15, cy + chipH / 2 + 1);
+      });
+      y += r.h + 2;
+    });
+
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'pay-for-performance-tier-list.png';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }, 'image/png');
+  });
+})();
+</script>
+</body>
+</html>
